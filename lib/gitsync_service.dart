@@ -385,10 +385,19 @@ class GitsyncService {
 
       await GitManager.getRecentCommits(priority: 3, repoIndex: repomanRepoindex);
     } on OperationNotExecuted {
+      // The operation did not complete; never leave the widget in a success state.
+      terminal = 'error';
+      Logger.gmLog(type: LogType.Sync, "Sync operation was not executed");
     } catch (e, st) {
-      if (!await handleIfNetworkError(e, LogType.Sync, {"repoman_repoIndex": "$repomanRepoindex", "retryCount": retryCount})) {
+      final retryScheduled = await handleIfNetworkError(
+        e,
+        LogType.Sync,
+        {"repoman_repoIndex": "$repomanRepoindex", "retryCount": retryCount},
+      );
+      // A queued retry is not a completed sync. Show an error/pending state until it runs.
+      terminal = 'error';
+      if (!retryScheduled) {
         Logger.logError(LogType.SyncException, e, st);
-        terminal = 'error';
       }
     } finally {
       isSyncing = false;
