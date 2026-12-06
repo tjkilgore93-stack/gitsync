@@ -173,8 +173,7 @@ dkms.conf
 # Files and directories created by pub
 .dart_tool/
 .packages
-# If you're building an application, you may want to check-in your pubspec.lock
-pubspec.lock
+# GitSync is an application; keep pubspec.lock committed for reproducible dependency resolution.
 
 # Directory created by dartdoc
 # If you don't generate documentation locally you can remove this line.
