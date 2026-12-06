@@ -134,6 +134,12 @@ flutter_rust_bridge_codegen generate
 fvm flutter run
 ```
 
+## Android release workflow and secrets
+
+The Android APK release workflow is `.github/workflows/generate-apk-release.yml`. Before triggering a release, configure the required GitHub Actions repository secrets used by the workflow, including `SECRETS` (the contents of `lib/constant/secrets.dart`) and the Android signing credentials.
+
+The workflow creates `lib/constant/secrets.dart` at build time. It passes `SECRETS` through a step environment variable, sets a restrictive file-creation umask, and writes the value with `printf` rather than interpolating secret contents into shell source. Do not commit the generated `lib/constant/secrets.dart` file or paste signing credentials into workflow YAML, source files, or logs.
+
 ## Contributing
 
 Your support means a lot! If you find GitSync useful, please:
