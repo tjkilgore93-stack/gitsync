@@ -145,6 +145,11 @@ class GitsyncService {
     final int gen = _syncGeneration;
     await _updateForceSyncWidget(terminal);
     _widgetRevertTimer?.cancel();
+
+    // Keep failures visible until the next sync starts or the widget is reset.
+    // This is especially important for retries, which may be delayed by backoff.
+    if (terminal != 'success') return;
+
     if (Platform.isIOS) {
       // iOS runs _sync inline in the widget-callback isolate which tears
       // down when backgroundCallback returns — the async Timer used on
@@ -371,7 +376,13 @@ class GitsyncService {
         terminal = 'error';
         Logger.gmLog(type: LogType.Sync, "Sync failed");
       } else if (pushResult == true || pullResult == true) {
-        await GitManager.getRecentCommits(repoIndex: repomanRepoindex);
+        // Recent-commit refresh is ancillary; a skipped refresh must not turn
+        // an already completed pull/push into a failed sync.
+        try {
+          await GitManager.getRecentCommits(repoIndex: repomanRepoindex);
+        } on OperationNotExecuted {
+          Logger.gmLog(type: LogType.Sync, "Recent-commits refresh was not executed");
+        }
         await _displaySyncMessage(settingsManager, s.syncComplete);
         Logger.dismissError(null);
         Logger.gmLog(type: LogType.Sync, "Sync Complete!");
@@ -383,19 +394,24 @@ class GitsyncService {
         Logger.gmLog(type: LogType.Sync, "Sync Complete!");
       }
 
-      await GitManager.getRecentCommits(priority: 3, repoIndex: repomanRepoindex);
+      try {
+        await GitManager.getRecentCommits(priority: 3, repoIndex: repomanRepoindex);
+      } on OperationNotExecuted {
+        // The sync itself is complete; this lower-priority refresh can be skipped.
+        Logger.gmLog(type: LogType.Sync, "Recent-commits refresh was not executed");
+      }
     } on OperationNotExecuted {
       // The operation did not complete; never leave the widget in a success state.
       terminal = 'error';
       Logger.gmLog(type: LogType.Sync, "Sync operation was not executed");
     } catch (e, st) {
+      // Set this before awaiting retry handling: that handler can itself fail.
+      terminal = 'error';
       final retryScheduled = await handleIfNetworkError(
         e,
         LogType.Sync,
         {"repoman_repoIndex": "$repomanRepoindex", "retryCount": retryCount},
       );
-      // A queued retry is not a completed sync. Show an error/pending state until it runs.
-      terminal = 'error';
       if (!retryScheduled) {
         Logger.logError(LogType.SyncException, e, st);
       }
