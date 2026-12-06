@@ -11,6 +11,7 @@ import 'package:GitSync/type/git_provider.dart';
 import 'package:home_widget/home_widget.dart';
 import 'package:workmanager/workmanager.dart';
 import '../api/helper.dart';
+import '../api/sync_result.dart';
 import '../api/logger.dart';
 import '../api/manager/git_manager.dart';
 import '../api/manager/settings_manager.dart';
@@ -366,11 +367,8 @@ class GitsyncService {
         }
       }();
 
-      if (innerError) {
+      if (!isSyncResultSuccessful(innerError: innerError, pullResult: pullResult, pushResult: pushResult)) {
         terminal = 'error';
-      }
-
-      if (pushResult == null || pullResult == null) {
         Logger.gmLog(type: LogType.Sync, "Sync failed");
       } else if (pushResult == true || pullResult == true) {
         await GitManager.getRecentCommits(repoIndex: repomanRepoindex);
